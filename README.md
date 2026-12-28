@@ -44,6 +44,24 @@ Download the files from the [latest release](https://github.com/djuuan/LinkMyDro
 
 In some countries, Android also asks for extra steps before it installs an app from a developer who is not verified with Google. See [Android developer verification](https://developer.android.com/developer-verification).
 
+#### If Play Protect blocks the app
+
+In some countries, Google Play Protect stops the installation with "App blocked to protect your device". It does this for any app from a browser, messaging app or file manager that can read SMS, read notifications or use Accessibility. LinkMyDroid can do all three, for the features under [Permissions](#permissions). See [Google's explanation](https://developers.google.com/android/play-protect/warning-dev-guidance).
+
+You can install it over USB from your Mac instead. Keep Play Protect on.
+
+1. Install the Mac app first. It contains `adb`, the tool used below.
+2. Download `LinkMyDroid.apk` to the Downloads folder on your Mac.
+3. On the phone, open **Settings ▸ About phone ▸ Software information** (on some phones, only **About phone**) and tap **Build number** seven times. Then turn on **USB debugging** in **Developer options**.
+4. Connect the phone with a cable and run this in Terminal:
+
+   ```sh
+   /Applications/LinkMyDroid.app/Contents/Resources/scrcpy/adb install -r ~/Downloads/LinkMyDroid.apk
+   ```
+
+5. If it says `unauthorized`, tap **Allow** on the phone and run the command again.
+6. Turn **USB debugging** off again, unless you use scrcpy screen mirroring over USB.
+
 ### Pair
 
 1. On the Mac, click **Pair Phone**.
