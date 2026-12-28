@@ -75,18 +75,8 @@ final class ShareViewController: NSViewController {
                 return
             }
 
-            let handoffURL: URL?
-            if let direct = ShareHandoff.makeURL(for: urls),
-               direct.absoluteString.utf8.count <= 16_384 {
-                handoffURL = direct
-            } else if let id = try? ShareHandoff.write(paths: urls.map(\.path), home: NSHomeDirectory()),
-                      let containerURL = ShareHandoff.makeHandoffURL(id: id) {
-                handoffURL = containerURL
-            } else {
-                handoffURL = ShareHandoff.makeURL(for: urls)
-            }
-
-            guard let targetURL = handoffURL else {
+            guard let targetURL = ShareHandoff.write(urls) else {
+                Self.logger.error("Could not store the handoff")
                 self.finish()
                 return
             }

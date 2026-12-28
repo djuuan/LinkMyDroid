@@ -236,7 +236,7 @@ public final class AppState: TransportDelegate {
 
     public func handleIncomingURL(_ url: URL) {
         Self.logger.info("handleIncomingURL: \(url.scheme ?? "", privacy: .public)://\(url.host ?? "", privacy: .public)")
-        let fileURLs = ShareHandoff.extractFileURLs(from: url)
+        let fileURLs = ShareHandoff.read(url)
         guard !fileURLs.isEmpty else {
             Self.logger.error("No readable files in handoff URL")
             appendLog("Received handoff URL with no readable files: \(url.absoluteString)")

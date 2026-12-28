@@ -85,6 +85,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,6 +141,9 @@ fun LinkMyDroidRoot(
     var settings by remember { mutableStateOf(prefs.loadSettings()) }
     val backStack = remember { mutableStateListOf(AppRoute.HOME) }
     val currentRoute = backStack.lastOrNull() ?: AppRoute.HOME
+    // Any web page can open a pairing link, so it waits here until the user agrees.
+    var linkAnswered by rememberSaveable { mutableStateOf(false) }
+    val linkedPairing = remember(initialPairUri) { initialPairUri?.let(PairingConfig::parseQrUri) }
 
     fun push(route: AppRoute) {
         if (backStack.lastOrNull() != route) backStack.add(route)
@@ -164,13 +168,21 @@ fun LinkMyDroidRoot(
             notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         LinkForegroundService.start(context)
-        if (initialPairUri != null) {
-            PairingConfig.parseQrUri(initialPairUri)?.let { parsed ->
-                prefs.savePairing(parsed)
-                pairing = parsed
-                LinkForegroundService.activeService?.applyPairing(parsed)
-            }
-        }
+    }
+
+    if (linkedPairing != null && !linkAnswered) {
+        PairLinkSheet(
+            incoming = linkedPairing,
+            currentMacName = pairing?.macName,
+            onPair = {
+                linkAnswered = true
+                prefs.savePairing(linkedPairing)
+                pairing = linkedPairing
+                LinkForegroundService.start(context)
+                LinkForegroundService.activeService?.applyPairing(linkedPairing)
+            },
+            onCancel = { linkAnswered = true }
+        )
     }
 
     BackHandler(enabled = backStack.size > 1) { pop() }
@@ -931,6 +943,44 @@ private fun SettingsMainScreen(
                     modifier = Modifier.fillMaxWidth().height(48.dp)
                 ) { Text("Cancel") }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PairLinkSheet(
+    incoming: PairingConfig,
+    currentMacName: String?,
+    onPair: () -> Unit,
+    onCancel: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onCancel) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Pair with this computer?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                "A link wants to connect this phone to another computer. It will get your clipboard, notifications, photos and anything else you share. Only continue if the link came from your own Mac.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            InfoPair("Name given by the link", incoming.macName.replace(Regex("\\s+"), " ").take(60))
+            InfoPair("Address", incoming.lanHost?.take(60) ?: "Not given")
+            incoming.relayUrl?.let { InfoPair("Relay", it.take(120)) }
+            currentMacName?.let { InfoPair("Replaces your pairing with", it) }
+            Spacer(Modifier.height(6.dp))
+            Button(
+                onClick = onCancel,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) { Text("Cancel") }
+            OutlinedButton(
+                onClick = onPair,
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) { Text("Pair") }
         }
     }
 }

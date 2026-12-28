@@ -120,15 +120,18 @@ final class LMDProtocolTests: XCTestCase {
         XCTAssertEqual(parsed?.port, 47821)
 
         let urls = [URL(fileURLWithPath: "/tmp/a.txt"), URL(fileURLWithPath: "/tmp/folder/b.png")]
-        let handoff = ShareHandoff.makeURL(for: urls)!
-        XCTAssertEqual(ShareHandoff.extractFileURLs(from: handoff), urls)
+        let handoff = ShareHandoff.write(urls)!
+        XCTAssertFalse(handoff.absoluteString.contains("a.txt"))
+        XCTAssertEqual(ShareHandoff.read(handoff), urls)
+        XCTAssertTrue(ShareHandoff.read(handoff).isEmpty, "a handoff can be read once")
+    }
 
-        let tmpHome = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
-        let id = try! ShareHandoff.write(paths: urls.map(\.path), home: tmpHome)
-        let idUrl = ShareHandoff.makeHandoffURL(id: id)!
-        XCTAssertEqual(ShareHandoff.extractFileURLs(from: idUrl, containerHome: tmpHome), urls)
-        // Consumed once and cleaned up
-        XCTAssertTrue(ShareHandoff.extractFileURLs(from: idUrl, containerHome: tmpHome).isEmpty)
+    func testLinksCannotNameFilesToSend() {
+        for link in ["linkmydroid://send-files?path=/etc/hosts",
+                     "linkmydroid://send-files?id=\(UUID().uuidString)&path=/etc/hosts",
+                     "linkmydroid://send-files?id=../../etc/hosts"] {
+            XCTAssertTrue(ShareHandoff.read(URL(string: link)!).isEmpty, link)
+        }
     }
 
     func testAdbDeviceParserAndScrcpyArgs() {
