@@ -1,0 +1,103 @@
+name: LinkMyDroid
+options:
+  bundleIdPrefix: com.kenny
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "21"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_REQUIRED: "NO"
+    ENABLE_HARDENED_RUNTIME: "NO"
+
+targets:
+  LinkMyDroid:
+    type: application
+    platform: macOS
+    dependencies:
+      - target: LinkMyDroidShare
+        embed: true
+    sources:
+      - path: Sources
+      - path: Resources/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kenny.linkmydroid.mac
+        PRODUCT_NAME: LinkMyDroid
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: Resources/LinkMyDroid.entitlements
+
+  LinkMyDroidShare:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: ShareExtension
+      - path: Sources/Features/ShareHandoff.swift
+      - path: Resources/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kenny.linkmydroid.mac.share
+        PRODUCT_NAME: SendToPhone
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        SKIP_INSTALL: "YES"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
+
+  LinkMyDroidCast:
+    type: application
+    platform: macOS
+    sources:
+      - path: Cast
+      - path: Sources/Features/ScreenCastManager.swift
+      - path: Resources/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kenny.linkmydroid.mac.cast
+        PRODUCT_NAME: LinkMyDroid Cast
+        INFOPLIST_FILE: Cast/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        ASSETCATALOG_COMPILER_APPICON_NAME: CastIcon
+
+  LinkMyDroidTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests
+      - path: Sources/Core/LMDProtocol.swift
+      - path: Sources/Core/PairingModel.swift
+      - path: Sources/Core/TransportManager.swift
+      - path: Sources/Core/ScreenShareWire.swift
+      - path: Sources/Features/PhotoManager.swift
+      - path: Sources/Features/ShareHandoff.swift
+      - path: Sources/Features/ScreenCastManager.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kenny.linkmydroid.mac.tests
+        GENERATE_INFOPLIST_FILE: "YES"
+
+schemes:
+  LinkMyDroid:
+    build:
+      targets:
+        LinkMyDroid: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - LinkMyDroidTests
+  LinkMyDroidCast:
+    build:
+      targets:
+        LinkMyDroidCast: all
+    run:
+      config: Debug

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LinkMyDroid</string>
+    <string name="notification_listener_label">LinkMyDroid Mirroring</string>
+    <string name="screen_control_description">Lets your Mac click, swipe, go back and go home on this phone while you share its screen with it. It works only during a share that you approved, and it can\'t read what is on the screen.</string>
+</resources>

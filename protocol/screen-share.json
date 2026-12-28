@@ -1,0 +1,66 @@
+{
+  "about": "Screen sharing: session key = HMAC-SHA256(pairing key, salt || \"screen\"); packet = ChaCha20-Poly1305 of the plaintext, nonce = 4 zero bytes || counter (u64 BE), no AAD. On the wire each packet follows its length (u32 BE). The Mac's commands go the other way with controlKey = HMAC-SHA256(session key, \"control\"), sealed alike but without a length: kind (u8: refresh, down, move, up, back, home), x and y (u16 BE, 0..65535 across and down the picture).",
+  "pairingKey": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "salt": "oKGio6SlpqeoqaqrrK2urw==",
+  "key": "DLdVXVBIms5ZLVNSVJHB2a1N0BU1fihOaaEjrXF9io8=",
+  "plaintext": "AAAAAWUBAgM=",
+  "packets": [
+    {
+      "counter": 0,
+      "packet": "Yu4UH+xn3gCHaST8B5208QoNqr3vd6QT"
+    },
+    {
+      "counter": 1,
+      "packet": "AwuzfdutrnqS4AZlItvtNEhEW53aBCMI"
+    },
+    {
+      "counter": 258,
+      "packet": "3g1GfhUfqZlrDZm5rUvuYk7B/5Ydl4Nc"
+    }
+  ],
+  "controlKey": "GQdUBQ8GtxTgDcb0Q0IlvcTW3iFbNBr2Cxn4a9yRgYM=",
+  "commands": [
+    {
+      "counter": 0,
+      "kind": 1,
+      "x": 0,
+      "y": 65535,
+      "packet": "acubikltrSvU/6ernQZVJ+Qh95jc"
+    },
+    {
+      "counter": 1,
+      "kind": 2,
+      "x": 32768,
+      "y": 258,
+      "packet": "NVrzPpi6IRAhkbZaMtHjiA4iKw2p"
+    },
+    {
+      "counter": 2,
+      "kind": 3,
+      "x": 1,
+      "y": 2,
+      "packet": "6eJ9Kbf8opRX1bsSLU8vEowd11ir"
+    },
+    {
+      "counter": 3,
+      "kind": 4,
+      "x": 0,
+      "y": 0,
+      "packet": "F2D32642IPgK5fYH71doVgFe3N5O"
+    },
+    {
+      "counter": 4,
+      "kind": 5,
+      "x": 0,
+      "y": 0,
+      "packet": "eC2gHee0kXNUbtDqz/zBMcf2vibS"
+    },
+    {
+      "counter": 5,
+      "kind": 0,
+      "x": 0,
+      "y": 0,
+      "packet": "2bIP+YLEURtpCKodEqVlOXjjyqcy"
+    }
+  ]
+}

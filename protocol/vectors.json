@@ -1,0 +1,61 @@
+{
+  "crypto" : {
+    "macToPhoneKeyHex" : "039c96342735a0bf90719668859b4f2550b2a42abdfb9002fd85c985b47244a4",
+    "masterKeyBase64Url" : "ABEiM0RVZneImaq7zN3u_xAhMkNUZXaHmKm6y9zt_g8",
+    "masterKeyHex" : "00112233445566778899aabbccddeeff102132435465768798a9bacbdcedfe0f",
+    "pairId" : "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "phoneToMacKeyHex" : "822b447bfad61abc9da8d470f4d06a760dbacbbb5a2d3341a932a1652c29af31",
+    "relayRoomId" : "840f4796853c585050e0038f1c06307fc814d0cba2b687623ec470bf88159ed7"
+  },
+  "frames" : [
+    {
+      "direction" : 1,
+      "epoch" : 305419896,
+      "frameType" : 16,
+      "name" : "mac_to_phone_clipboard_text",
+      "plaintextHex" : "7b226964223a22636c69702d303031222c2274657874223a2248656c6c6f2066726f6d204c696e6b4d7944726f696421222c22736861323536223a2235636436623034623335313731346433623564633365663830623531643338393333383130316366643632383264626234323730653938386239333638373739222c227473223a313739383237323030303030307d",
+      "seq" : 1,
+      "wireHex" : "000000b34c4d44310110123456780000000000000001dda8a6721e9f05a3e3bb6ebc44a66358ffddc9ca93f02665d2d4dadd767f7a6193ec627dce49f73fc145674d60bbe6a2bcdcff2898042490ca0a8afaf5517f1e517ad0ed46dd477e4b2764acb2eddc7969c19b7524b653a0f4a409c822a1aa21ac568db2aa4a4012a8b2a621b8a635931953f444ebd24df00cd14bec1e814b2d76f4b24408e5d8c7bcb995f6b321ab9570d565b53786fc07e447628bd974e8a4ad"
+    },
+    {
+      "direction" : 2,
+      "epoch" : 3735928559,
+      "frameType" : 1,
+      "name" : "phone_to_mac_ping",
+      "plaintextHex" : "7b227473223a313739383237323030303132337d",
+      "seq" : 42,
+      "wireHex" : "000000364c4d44310201deadbeef000000000000002a8b5686c84413805c9154339670d59a8b20a8e5976380b3cc92211bb470eb6ed429bf51c8"
+    }
+  ],
+  "pathSanitization" : [
+    {
+      "expected" : "photos\/vacation\/img.jpg",
+      "input" : "photos\/vacation\/img.jpg"
+    },
+    {
+      "expected" : "etc\/passwd",
+      "input" : "..\/..\/..\/etc\/passwd"
+    },
+    {
+      "expected" : "windows\/path\/file.txt",
+      "input" : "\\windows\\path\\..\\file.txt"
+    },
+    {
+      "expected" : "leading\/slash\/doc.pdf",
+      "input" : "\/leading\/slash\/.\/doc.pdf"
+    },
+    {
+      "expected" : "weird_name\/sub_dir\/a.txt",
+      "input" : "weird:name\/sub:dir\/a.txt"
+    },
+    {
+      "expected" : "unnamed_file",
+      "input" : "..\/..\/.."
+    },
+    {
+      "expected" : "unnamed_file",
+      "input" : ""
+    }
+  ],
+  "version" : 1
+}
