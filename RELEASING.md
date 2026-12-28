@@ -10,7 +10,8 @@
 VERSION=1.0.0
 (cd out && shasum -a 256 LinkMyDroid.dmg LinkMyDroid-Cast.dmg LinkMyDroid.apk > SHA256SUMS)
 git tag "v$VERSION" && git push origin main "v$VERSION"
-gh release create "v$VERSION" --draft --verify-tag --title "LinkMyDroid $VERSION" --notes-file CHANGELOG.md \
+awk '/^## /{n++} n==1' CHANGELOG.md | tail -n +2 > out/notes.md
+gh release create "v$VERSION" --draft --verify-tag --title "LinkMyDroid $VERSION" --notes-file out/notes.md \
   out/LinkMyDroid.dmg out/LinkMyDroid-Cast.dmg out/LinkMyDroid.apk out/SHA256SUMS THIRD_PARTY_NOTICES.md
 ```
 
