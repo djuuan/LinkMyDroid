@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-28)
 
 First public release.
 
@@ -10,4 +10,9 @@ First public release.
 - LinkMyDroid Cast, a separate Mac app for screen mirroring
 - Optional self-hosted relay
 
-Known limitations: the Mac apps need Apple silicon and are not notarized. See [SECURITY.md](SECURITY.md) for the limits of replay protection.
+See the [README](https://github.com/djuuan/LinkMyDroid#install) for how to install.
+
+Known limitations:
+
+- The Mac apps need Apple silicon and are not notarized, so macOS blocks them until you click **Open Anyway**.
+- Someone who records your encrypted traffic and can connect to your devices could resend an old message, such as a Mac lock or a request to send an SMS. They cannot read or change it. See [SECURITY.md](https://github.com/djuuan/LinkMyDroid/blob/main/SECURITY.md).

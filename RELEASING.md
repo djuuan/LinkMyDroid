@@ -2,7 +2,7 @@
 
 1. Set the version in `mac/project.yml` (`MARKETING_VERSION`, and raise `CURRENT_PROJECT_VERSION`), `android/app/build.gradle.kts` (`versionName`) and the About sheet in `mac/Sources/UI/MediaPhotosScreenTabs.swift`.
 2. Date the version in `CHANGELOG.md`. If you updated scrcpy, also update `THIRD_PARTY_NOTICES.md`.
-3. Run `./build.sh test`, then `./build.sh all`. For a second Android build on the same day, set `BUILD_NUMBER=2`, or phones will refuse it as an update.
+3. Run `./build.sh test`, then `./build.sh all`. For a second Android build on the same day, set `BUILD_NUMBER=2`, so the two builds have different version codes.
 4. Install the three files from `out/` on a Mac and a phone that never had a development build, and pair them.
 5. Commit, then tag and publish:
 
