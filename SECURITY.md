@@ -13,7 +13,7 @@ Use [Report a vulnerability](https://github.com/djuuan/LinkMyDroid/security/advi
 
 ## Known limitations
 
-- **Replay across connections.** Replayed messages are rejected within a connection, but not across connections. Someone who can record your traffic and connect to your devices could resend an old message, such as a Mac lock or a request to send an SMS. They cannot read or change it.
+- **Replay.** Only a repeat within the current sending session is rejected. Someone who records your encrypted traffic and can connect to your devices, or who runs the relay you use, could resend a message from an older session, such as a Mac lock or a request to send an SMS. They cannot read or change it.
 - **No forward secrecy.** All sessions use keys derived from the pairing key. Someone who gets that key can decrypt traffic they recorded earlier.
 - **The phone and the Mac trust each other.** Anyone with control of one paired device can use the features enabled on the other.
 - **Wireless debugging.** Background clipboard capture and scrcpy need Android's debugging features, which give a trusted computer broad access to the phone. Leave them off if you do not use them.

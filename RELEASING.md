@@ -16,6 +16,14 @@ gh release create "v$VERSION" --draft --verify-tag --title "LinkMyDroid $VERSION
 
 Check the draft on GitHub, then publish it.
 
+## When the repository becomes public
+
+Turn on private vulnerability reporting, or the link in `SECURITY.md` does not work:
+
+```sh
+gh api -X PUT repos/djuuan/LinkMyDroid/private-vulnerability-reporting
+```
+
 ## Signing keys
 
 `keys/` is not in the repository. Keep a backup of `linkmydroid-release.jks` and `password.txt` somewhere safe. Android only accepts an update signed with the same key, so without them existing users would have to uninstall the app first.
