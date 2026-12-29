@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 (2026-12-29)
+
+- Fixed the Android app crashing with "LinkMyDroid keeps stopping" after about 6 hours in the background, on Android 15 and later
+
+Install the new APK over 1.0.0 to keep your pairing. The Mac apps only have a new version number.
+
+See the [README](https://github.com/djuuan/LinkMyDroid#install) for how to install.
+
 ## 1.0.0 (2026-12-28)
 
 First public release.
