@@ -45,6 +45,7 @@ public enum LMDFrameType: UInt8, Sendable {
 
     case screenReq = 0x80
     case screenState = 0x81
+    case displayReq = 0x82
 }
 
 public enum LMDProtocolError: Error, Sendable, Equatable {
@@ -309,6 +310,8 @@ public struct DeviceStatusPayload: Codable, Sendable {
     public let ipAddress: String?
     /// Phone apps without it drop the connection on a `screenReq`, so never send them one.
     public var screenShare: Bool?
+    /// The same, for a `displayReq`.
+    public var macDisplay: Bool?
 }
 
 public struct ClipboardTextPayload: Codable, Sendable {

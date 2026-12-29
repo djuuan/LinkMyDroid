@@ -60,7 +60,8 @@ enum class LMDFrameType(val code: Byte) {
     LOCK_MAC(0x70),
 
     SCREEN_REQ(0x80.toByte()),
-    SCREEN_STATE(0x81.toByte());
+    SCREEN_STATE(0x81.toByte()),
+    DISPLAY_REQ(0x82.toByte());
 
     companion object {
         fun fromCode(code: Byte): LMDFrameType =

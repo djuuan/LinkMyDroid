@@ -253,6 +253,7 @@ class LinkForegroundService : Service(), LinkTransportListener {
             if (adbPort != null) put("adbPort", adbPort)
             if (ip != null) put("ipAddress", ip)
             put("screenShare", true)
+            put("macDisplay", true)
         }
         transport.sendJson(LMDFrameType.DEVICE_STATUS, obj)
     }
@@ -370,6 +371,11 @@ class LinkForegroundService : Service(), LinkTransportListener {
                     ScreenShare.Request.Cancel -> getSystemService(NotificationManager::class.java).cancel(SCREEN_ASK_NOTIF_ID)
                     null -> Unit
                 }
+                LMDFrameType.DISPLAY_REQ -> when (val request = ScreenShare.parse(String(frame.payload, Charsets.UTF_8))) {
+                    is ScreenShare.Request.Start -> askToBeDisplay(request)
+                    ScreenShare.Request.Cancel -> getSystemService(NotificationManager::class.java).cancel(DISPLAY_ASK_NOTIF_ID)
+                    null -> Unit
+                }
                 else -> Unit
             }
         } catch (t: Throwable) {
@@ -426,26 +432,34 @@ class LinkForegroundService : Service(), LinkTransportListener {
      * The Mac wants to show this screen. Android lets an app ask for that only from the front, so this is a
      * notification to tap; [ScreenConsentActivity] then puts up the system's own question.
      */
-    private fun askToShareScreen(request: ScreenShare.Request.Start) {
+    private fun askToShareScreen(request: ScreenShare.Request.Start) = ask(
+        request, SCREEN_ASK_NOTIF_ID, ScreenConsentActivity::class.java, "Show this screen on %s?",
+        if (ScreenControlService.instance == null) "Tap, then choose to share"
+        else "It can click and swipe here too. Tap, then choose to share",
+    )
+
+    /** The Mac wants this phone as one more display. A notification too, as [DisplayActivity] can't open from here. */
+    private fun askToBeDisplay(request: ScreenShare.Request.Start) = ask(
+        request, DISPLAY_ASK_NOTIF_ID, DisplayActivity::class.java, "Use this phone as a display for %s?", "Tap to start",
+    )
+
+    private fun ask(request: ScreenShare.Request.Start, id: Int, activity: Class<*>, title: String, text: String) {
         val host = transport.lanHost() ?: return
         val pairing = prefs.loadPairing() ?: return
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_SCREEN_ASK, "Screen sharing requests", NotificationManager.IMPORTANCE_HIGH)
         )
-        val open = Intent(this, ScreenConsentActivity::class.java)
+        val open = Intent(this, activity)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             .putExtra(ScreenShareService.EXTRA_HOST, host)
             .putExtra(ScreenShareService.EXTRA_PORT, request.port)
             .putExtra(ScreenShareService.EXTRA_KEY, ScreenShare.sessionKey(pairing.masterKeyBytes(), request.salt))
         nm.notify(
-            SCREEN_ASK_NOTIF_ID,
+            id,
             NotificationCompat.Builder(this, CHANNEL_SCREEN_ASK)
-                .setContentTitle("Show this screen on ${pairing.macName}?")
-                .setContentText(
-                    if (ScreenControlService.instance == null) "Tap, then choose to share"
-                    else "It can click and swipe here too. Tap, then choose to share"
-                )
+                .setContentTitle(title.format(pairing.macName))
+                .setContentText(text)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setAutoCancel(true)
                 .setTimeoutAfter(SCREEN_ASK_MS)
@@ -493,7 +507,8 @@ class LinkForegroundService : Service(), LinkTransportListener {
         const val NOTIF_ID = 1001
         internal const val CHANNEL_SCREEN_ASK = "linkmydroid_screen_ask"
         private const val SCREEN_ASK_NOTIF_ID = 1006
-        /** The Mac waits this long too (`ScreenShareManager.swift`). */
+        private const val DISPLAY_ASK_NOTIF_ID = 1009
+        /** The Mac waits this long too (`ScreenShareManager.swift`, `PhoneDisplayManager.swift`). */
         private const val SCREEN_ASK_MS = 90_000L
         const val ACTION_SEND_CLIPBOARD = "io.github.djuuan.linkmydroid.SEND_CLIPBOARD"
         const val ACTION_LOCK_MAC = "io.github.djuuan.linkmydroid.LOCK_MAC"

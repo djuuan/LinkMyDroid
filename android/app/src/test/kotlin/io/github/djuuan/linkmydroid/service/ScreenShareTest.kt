@@ -46,6 +46,16 @@ class ScreenShareTest {
         assertThrows(GeneralSecurityException::class.java) { ScreenShare.Opener(bytes("key")).open(bytes("packet", commands.getJSONObject(0))) }
     }
 
+    @Test fun asTheMacsDisplayBothKeysWorkTheOtherWayRound() {
+        val hello = vectors.getJSONArray("commands").getJSONObject(6)
+        val command = ScreenShare.Command(ScreenShare.Kind.REFRESH, 2400, 1080)
+        assertArrayEquals(bytes("packet", hello), ScreenShare.Sealer(bytes("controlKey")).seal(command.bytes(), hello.getLong("counter")))
+        val pictures = vectors.getJSONArray("packets")
+        val opener = ScreenShare.Opener(bytes("key"))
+        for (i in 0..1) assertArrayEquals(bytes("plaintext"), opener.openPicture(bytes("packet", pictures.getJSONObject(i))))
+        assertThrows(GeneralSecurityException::class.java) { opener.openPicture(bytes("packet", pictures.getJSONObject(1))) }
+    }
+
     @Test fun onlyMovesGiveWay() {
         val queue = ScreenShare.Queue()
         fun add(kind: ScreenShare.Kind, x: Int) = queue.add(ScreenShare.Command(kind, x, 0))

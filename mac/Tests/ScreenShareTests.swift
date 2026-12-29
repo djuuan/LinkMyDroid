@@ -44,6 +44,35 @@ final class ScreenShareTests: XCTestCase {
         XCTAssertNil(ScreenShareWire.open(Data([1, 2, 3]), key: key, counter: 0))
     }
 
+    func testReadsTheSizeFromAPhoneThatIsOurDisplay() throws {
+        let v = try vectors()
+        let key = SymmetricKey(data: v.controlKey)
+        let hello = try XCTUnwrap(v.commands.last)
+        XCTAssertEqual(ScreenShareWire.displaySize(in: hello.packet, key: key, counter: 6), CGSize(width: 2400, height: 1080))
+        XCTAssertNil(ScreenShareWire.displaySize(in: hello.packet, key: key, counter: 7))
+        XCTAssertNil(ScreenShareWire.displaySize(in: v.commands[0].packet, key: key, counter: 0)) // a touch
+        XCTAssertNil(ScreenShareWire.displaySize(in: v.commands[5].packet, key: key, counter: 5)) // 0 x 0
+    }
+
+    func testMarksTheUnitsOfAPicture() {
+        let picture = Data([0, 0, 0, 2, 0x65, 9, 0, 0, 0, 3, 0x65, 0, 7])
+        let marked = ScreenShareWire.marked(picture, settings: [Data([0x67, 1]), Data([0x68, 2])])
+        XCTAssertEqual(ScreenShareWire.units(in: marked), [Data([0x67, 1]), Data([0x68, 2]), Data([0x65, 9]), Data([0x65, 0, 7])])
+        XCTAssertEqual(ScreenShareWire.marked(Data([0, 0, 0, 9, 0x65])), Data([0, 0, 0, 1, 0x65])) // cut short
+    }
+
+    func testPromisesThatPicturesComeInOrder() throws {
+        // What this Mac's encoder wrote for 2400 x 1080, and the same with the promise.
+        let written = try XCTUnwrap(Data(lmdHex: "27640033ac5680258089f966a020202040"))
+        let promised = ScreenShareWire.inOrder(written)
+        XCTAssertEqual(promised.lmdHexString, "27640033ac5680258089f966a0202020f08846a0")
+        XCTAssertEqual(ScreenShareWire.inOrder(promised), promised)
+        for other in ["2842c033", "2742c033ab4012c044fca8", "27640033ac5680258089f950", "27", ""] { // nothing we know
+            let data = try XCTUnwrap(Data(lmdHex: other))
+            XCTAssertEqual(ScreenShareWire.inOrder(data), data)
+        }
+    }
+
     func testSplitsAPictureIntoItsUnits() {
         // Long and short marks, and a zero inside a unit that is not a mark.
         let picture = Data([0, 0, 0, 1, 0x67, 1, 2, 0, 0, 0, 1, 0x68, 3, 0, 0, 1, 0x65, 0, 0, 3, 9])

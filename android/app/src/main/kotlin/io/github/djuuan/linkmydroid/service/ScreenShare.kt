@@ -17,6 +17,11 @@ import javax.crypto.spec.SecretKeySpec
  * `length (u32 BE) || ChaCha20-Poly1305(picture)`. The Mac sends its [Command]s back the same way, without
  * the length as they are all [COMMAND_SIZE]. Closing the connection ends it from either side. Shared
  * vectors: `protocol/screen-share.json`.
+ *
+ * [DisplayActivity] runs it the other way round, after a `DISPLAY_REQ` frame: the Mac sends the pictures, of a
+ * display it adds for this phone, and the phone the commands. Those are all [Kind.REFRESH] with the picture's
+ * width and height in pixels: one to begin, then one for each picture it has taken. The Mac leaves only a few
+ * unanswered, so the delay can't grow on slow Wi-Fi.
  */
 internal object ScreenShare {
     sealed interface Request {
@@ -68,21 +73,26 @@ internal object ScreenShare {
     enum class Kind { REFRESH, DOWN, MOVE, UP, BACK, HOME }
 
     /** What the Mac wants, and for a touch where: 0..65535 across and down the picture. */
-    data class Command(val kind: Kind, val x: Int, val y: Int)
+    data class Command(val kind: Kind, val x: Int, val y: Int) {
+        fun bytes(): ByteArray = ByteBuffer.allocate(5).put(kind.ordinal.toByte()).putShort(x.toShort()).putShort(y.toShort()).array()
+    }
 
     /** kind (u8), x and y (u16 BE), and the seal's tag. */
     const val COMMAND_SIZE = 5 + 16
 
-    /** Decrypts the Mac's commands of one session, in order. Throws on anything else. */
+    /** Decrypts the Mac's packets of one session, in order. Throws on anything else. */
     class Opener(key: ByteArray) {
         private val key = SecretKeySpec(key, "ChaCha20")
         private val cipher = Cipher.getInstance("ChaCha20-Poly1305")
         private var counter = 0L
 
-        fun open(packet: ByteArray, at: Long = counter): Command {
+        fun openPicture(packet: ByteArray, at: Long = counter): ByteArray {
             cipher.init(Cipher.DECRYPT_MODE, key, nonce(at))
-            val plain = ByteBuffer.wrap(cipher.doFinal(packet))
-            counter = at + 1
+            return cipher.doFinal(packet).also { counter = at + 1 }
+        }
+
+        fun open(packet: ByteArray): Command {
+            val plain = ByteBuffer.wrap(openPicture(packet))
             return Command(Kind.entries[plain.get().toInt()], plain.getShort().toInt() and 0xFFFF, plain.getShort().toInt() and 0xFFFF)
         }
     }

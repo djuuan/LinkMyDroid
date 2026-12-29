@@ -34,6 +34,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "NO"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: Resources/LinkMyDroid.entitlements
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Features/CGVirtualDisplay.h
 
   LinkMyDroidShare:
     type: app-extension

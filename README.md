@@ -14,6 +14,7 @@ Your Android phone and your Mac, working as one. Clipboard, files, notifications
 | **SMS** | Read conversations and reply from your Mac. |
 | **Photos** | Browse your phone's 200 newest photos. Full resolution is transferred only when you ask for it. |
 | **Phone screen** | Mirror and control your phone with the bundled [scrcpy](https://github.com/Genymobile/scrcpy) (USB or Wireless debugging), or with Android's own screen recording. |
+| **Display Extension** | Use your phone as an extra display for your Mac, over Wi-Fi. Experimental. |
 | **Media controls** | Now Playing with artwork, play, pause, skip, seek and volume. |
 | **Lock your Mac** | Lock from your phone, or automatically over Bluetooth when you walk away. |
 | **Battery** | Battery level and charging state of both devices. |
@@ -81,6 +82,8 @@ Each Android permission belongs to one feature. You can refuse any of them and u
 | Camera | Scanning the pairing QR code |
 | Nearby devices | Bluetooth auto-lock |
 | Accessibility | Clicks and swipes from the Mac while you share your screen without ADB |
+
+On the Mac, Display Extension needs **Screen & System Audio Recording**. The app uses it only to send that one display to your phone.
 
 Android also lets the app see which apps are installed, without asking. It uses this to show the names of the apps that send notifications.
 

@@ -4,7 +4,7 @@ LinkMyDroid has no account, analytics, advertising or crash reporting, and its d
 
 ## What is transferred
 
-Only what the features you use need: clipboard contents, files, notifications, SMS messages with contact names, photos, the current media, battery level, device names and local network addresses, and your phone's screen while you share it. All of it is encrypted between the two devices. See [SECURITY.md](SECURITY.md).
+Only what the features you use need: clipboard contents, files, notifications, SMS messages with contact names, photos, the current media, battery level, device names and local network addresses, your phone's screen while you share it, and the extra Mac display while your phone shows it. All of it is encrypted between the two devices. See [SECURITY.md](SECURITY.md).
 
 ## What is stored
 

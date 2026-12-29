@@ -98,8 +98,11 @@ All JSON payloads are UTF-8 encoded JSON objects. Binary bulk frames use a compa
 | `0x70` | `LOCK_MAC` | Phone→Mac | JSON `{ "reason": "manual"|"proximity" }` |
 | `0x80` | `SCREEN_REQ` | Mac→Phone | JSON `{ "port": int, "salt": base64 }` asks to share the screen, or `{ "cancel": true }`. LAN only, and only to a phone whose `DEVICE_STATUS` has `"screenShare": true` |
 | `0x81` | `SCREEN_STATE` | Phone→Mac | JSON `{ "state": "declined"|"controlOff"|"controlOn" }` |
+| `0x82` | `DISPLAY_REQ` | Mac→Phone | The same JSON as `SCREEN_REQ`, but asks the phone to be a display of the Mac. LAN only, and only to a phone whose `DEVICE_STATUS` has `"macDisplay": true` |
 
 A share itself runs over its own TCP connection from the phone to `port` on the Mac: encrypted H.264 one way, clicks and swipes the other. The wire format and test vectors are in `screen-share.json`.
+
+As a display, the phone connects in the same way, but the video goes from the Mac to the phone. The phone first sends the size it wants, and then the same packet again for each picture it has taken. The Mac leaves at most 3 pictures unanswered.
 
 ## 5. Path Sanitization Rules (File Transfers)
 

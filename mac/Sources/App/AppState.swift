@@ -27,6 +27,7 @@ public final class AppState: TransportDelegate {
     public var phoneIpAddress: String?
     public var phoneAdbPort: Int?
     public var phoneCanShareScreen = false
+    public var phoneCanBeDisplay = false
     public var macBattery: BatterySnapshot = BatteryMonitor.currentMacBattery()
 
     public var finderShareEnabled: Bool = true {
@@ -79,6 +80,7 @@ public final class AppState: TransportDelegate {
     public var media = MediaManager()
     public var screenCast = ScreenCastManager()
     public var screenShare = ScreenShareManager()
+    public var phoneDisplay = PhoneDisplayManager()
     public var proximity = ProximityLockManager()
 
     private var statusTimer: Timer?
@@ -185,6 +187,7 @@ public final class AppState: TransportDelegate {
         hasPairedDeviceName = false
         phoneBattery = nil
         unreadNotificationKeys.removeAll()
+        phoneDisplay.stop()
         KeychainStore.savePairing(next)
         proximity.configure(bleUuid: next.bleUuid)
         transport.start(with: next)
@@ -298,6 +301,16 @@ public final class AppState: TransportDelegate {
         dashboardOpenRequests += 1
     }
 
+    public func startPhoneDisplay() {
+        if route != .lan {
+            phoneDisplay.lastError = "Your phone isn't connected directly. Open LinkMyDroid on it, on the same Wi-Fi as this Mac."
+        } else if !phoneCanBeDisplay {
+            phoneDisplay.lastError = "Update LinkMyDroid on your phone to use it as a display."
+        } else if let key = pairing.masterKeyData {
+            phoneDisplay.start(pairingKey: key)
+        }
+    }
+
     public func connectPhoneWirelessAdb() {
         guard let ip = phoneIpAddress, let port = phoneAdbPort else {
             screenCast.refreshDevices()
@@ -391,6 +404,9 @@ public final class AppState: TransportDelegate {
             self?.transport.sendJSON(frameType: .screenReq, value: request)
         }
         screenShare.onAskAgain = { [weak self] in self?.startCast() }
+        phoneDisplay.onRequest = { [weak self] request in
+            self?.transport.sendJSON(frameType: .displayReq, value: request)
+        }
 
         photos.onRequestList = { [weak self] limit in
             self?.transport.sendJSON(frameType: .photosListReq, value: PhotosListReqPayload(limit: limit))
@@ -443,6 +459,7 @@ public final class AppState: TransportDelegate {
                 phoneIpAddress = st.ipAddress
                 phoneAdbPort = st.adbPort
                 phoneCanShareScreen = st.screenShare ?? false
+                phoneCanBeDisplay = st.macDisplay ?? false
                 if pairing.phoneName != st.deviceName {
                     pairing.phoneName = st.deviceName
                     KeychainStore.savePairing(pairing)

@@ -115,6 +115,16 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <!-- This phone as one more display of the Mac -->
+        <activity
+            android:name=".service.DisplayActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <!-- The Mac's clicks and swipes during a share. Off until the user turns it on in Accessibility. -->
         <service
             android:name=".service.ScreenControlService"

@@ -7,6 +7,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
     case messages = "Messages"
     case photos = "Photos"
     case screen = "Screen Cast"
+    case displayExtension = "Display Extension"
     case clipboard = "Clipboard"
     case files = "Files"
 
@@ -19,6 +20,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .messages: return "bubble.left"
         case .photos: return "photo.on.rectangle"
         case .screen: return "iphone.radiowaves.left.and.right"
+        case .displayExtension: return "display.2"
         case .clipboard: return "doc.on.clipboard"
         case .files: return "folder"
         }
@@ -31,6 +33,7 @@ enum DashboardSection: String, CaseIterable, Identifiable {
         case .messages: return "bubble.left.fill"
         case .photos: return "photo.fill.on.rectangle.fill"
         case .screen: return "iphone.radiowaves.left.and.right"
+        case .displayExtension: return "display.2"
         case .clipboard: return "doc.on.clipboard.fill"
         case .files: return "folder.fill"
         }
@@ -124,6 +127,7 @@ struct DashboardView: View {
                     sidebarGroup("Media") {
                         sidebarButton(.photos)
                         sidebarButton(.screen)
+                        sidebarButton(.displayExtension)
                     }
                     sidebarGroup("Utilities") {
                         sidebarButton(.clipboard)
@@ -401,6 +405,8 @@ struct DashboardView: View {
                     appState.screenCast.refreshDevices()
                 }
             }
+        case .displayExtension:
+            EmptyView()
         case .clipboard:
             if !appState.clipboard.history.isEmpty {
                 LMDTextButton(icon: "trash", title: "Clear", variant: .subtle) {
@@ -452,6 +458,8 @@ struct DashboardView: View {
             PhotosTab(appState: appState)
         case .screen:
             ScreenTab(appState: appState)
+        case .displayExtension:
+            DisplayExtensionTab(appState: appState)
         case .clipboard:
             ClipboardTab(appState: appState)
         case .files:

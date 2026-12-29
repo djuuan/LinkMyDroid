@@ -268,6 +268,39 @@ struct ScreenTab: View {
     }
 }
 
+// MARK: - Display Extension Page
+
+struct DisplayExtensionTab: View {
+    let appState: AppState
+
+    private var note: String {
+        switch appState.phoneDisplay.state {
+        case .off: appState.phoneDisplay.lastError ?? "Adds a display to this Mac and shows it on your phone. Drag windows onto it."
+        case .asking: "Tap LinkMyDroid's notification on your phone."
+        case .live: "On. Arrange it in System Settings ▸ Displays. It ends when you leave it on your phone."
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                LMDSectionCard(title: "Phone as a Display") {
+                    LMDSettingRow(label: "Extend this Mac to your phone", note: note, divider: false) {
+                        if appState.phoneDisplay.isRunning {
+                            LMDTextButton(title: "Stop", variant: .danger, height: 26) { appState.phoneDisplay.stop() }
+                        } else {
+                            LMDTextButton(title: "Start", variant: .accent, height: 26) { appState.startPhoneDisplay() }
+                        }
+                    }
+                }
+            }
+            .padding(24)
+            .frame(maxWidth: 680)
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
 // MARK: - Dedicated 6-Tab macOS Settings Window (⌘,)
 
 struct SettingsWindowView: View {
