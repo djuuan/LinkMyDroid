@@ -13,7 +13,6 @@
     <!-- Persistent Background Link -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Screen recording cast (ScreenShareService); the wake lock keeps the screen on meanwhile -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -86,10 +85,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Never add dataSync: Android 15 crashes an app whose dataSync service runs over 6 hours a day. -->
         <service
             android:name=".service.LinkForegroundService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice|dataSync" />
+            android:foregroundServiceType="connectedDevice" />
 
         <service
             android:name=".service.NotificationMirrorService"

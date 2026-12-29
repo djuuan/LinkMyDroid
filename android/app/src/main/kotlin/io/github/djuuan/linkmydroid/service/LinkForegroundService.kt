@@ -134,7 +134,14 @@ class LinkForegroundService : Service(), LinkTransportListener {
         }
 
         ensureNotificationChannel()
-        startForeground(NOTIF_ID, buildNotification(TransportRoute.DISCONNECTED))
+        try {
+            startForeground(NOTIF_ID, buildNotification(TransportRoute.DISCONNECTED))
+        } catch (_: IllegalStateException) {
+            // Android can refuse this when it restarts the service in the background. The next notification or
+            // app launch starts it again; crashing here would only make Android retry and crash in a loop.
+            stopSelf()
+            return
+        }
         scope.launch {
             for (frame in inboundQueue) {
                 handleFrame(frame)
