@@ -86,15 +86,19 @@ struct DashboardView: View {
                 showToast("Sending \(urls.count) item(s) to \(appState.phoneName)")
             }
         }
-        .onChange(of: appState.route) { _, newRoute in
-            let msg = newRoute == .disconnected ? "\(appState.phoneName) disconnected" : "\(appState.phoneName) connected (\(newRoute.rawValue))"
-            showToast(msg)
+        // Together, as switching phones also changes the route but isn't a lost connection.
+        .onChange(of: [appState.pairing.pairId, appState.route.rawValue]) { old, new in
+            if old[0] != new[0] {
+                if let name = appState.pairing.phoneName { showToast("Switched to \(name)") }
+            } else {
+                showToast(appState.isLinked ? "\(appState.phoneName) connected (\(appState.route.rawValue))" : "\(appState.phoneName) disconnected")
+            }
         }
         // Pages stay mounted while hidden, so a page's own onAppear cannot tell when it is opened.
         .onChange(of: selection == .photos && appState.isLinked, initial: true) { _, visible in
             if visible { appState.photos.refreshList() }
         }
-        .sheet(isPresented: $appState.showPairingSheet) {
+        .sheet(isPresented: $appState.showPairingSheet, onDismiss: appState.endPairing) {
             PairingSheet(appState: appState)
         }
     }
@@ -149,11 +153,9 @@ struct DashboardView: View {
                 QuickCastButton(appState: appState)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(appState.phoneName)
+                    PhoneSwitcher(appState: appState)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(LMDTheme.ink)
-                        .lineLimit(1)
-                        .padding(.trailing, 24)
+                        .padding(.trailing, appState.isLinked ? 50 : 24)
                     HStack(spacing: 6) {
                         LMDStatusDot(route: appState.route)
                         Text(appState.isCasting ? "Casting screen" : (appState.isResyncing ? "Syncing…" : (appState.isLinked ? "Connected" : "Waiting for phone")))
@@ -175,12 +177,14 @@ struct DashboardView: View {
                     }
                 }
             } else {
-                Text("Open LinkMyDroid on your phone or scan the pairing QR code.")
+                Text(appState.pairing.phoneName == nil
+                    ? "Open LinkMyDroid on your phone and scan the pairing QR code."
+                    : "Open LinkMyDroid on this phone, on the same Wi-Fi as this Mac.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(LMDTheme.secondaryInk)
                     .fixedSize(horizontal: false, vertical: true)
-                LMDTextButton(icon: "qrcode", title: "Pair Phone", height: 28) {
-                    appState.showPairingSheet = true
+                LMDTextButton(icon: "qrcode", title: appState.pairPhoneTitle, height: 28) {
+                    appState.beginPairing()
                 }
             }
         }
@@ -188,17 +192,26 @@ struct DashboardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .lmdCard(radius: LMDTheme.radiusLarge)
         .overlay(alignment: .topTrailing) {
-            Button {
-                appState.resyncConnection()
-            } label: {
-                Image(systemName: "arrow.trianglehead.2.clockwise")
-                    .font(.system(size: 11.5))
-                    .frame(width: 24, height: 24)
+            HStack(spacing: 2) {
+                // Without a link, the card has a button with a label for this.
+                if appState.isLinked {
+                    cardButton("plus", help: "Add Phone") { appState.beginPairing() }
+                }
+                cardButton("arrow.trianglehead.2.clockwise", help: "Sync with phone") { appState.resyncConnection() }
             }
-            .buttonStyle(.lmd(.subtle, radius: 6))
-            .help("Sync with phone")
             .padding(8)
         }
+    }
+
+    private func cardButton(_ icon: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 11.5))
+                .frame(width: 24, height: 24)
+        }
+        .buttonStyle(.lmd(.subtle, radius: 6))
+        .help(help)
+        .accessibilityLabel(help)
     }
 
     private var nothingPlayingCard: some View {
@@ -441,6 +454,7 @@ struct DashboardView: View {
                     .accessibilityHidden(!active)
             }
         }
+        .id(appState.pairing.pairId) // a draft or an open photo belongs to one phone
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(LMDTheme.pageAnim, value: selection)
     }
@@ -521,6 +535,48 @@ struct DashboardView: View {
             appState.files.sendItems(panel.urls)
             selection = .files
         }
+    }
+}
+
+/// The active phone's name. With several phones, a menu to switch between them.
+struct PhoneSwitcher: View {
+    let appState: AppState
+
+    var body: some View {
+        if appState.pairings.phones.count > 1 {
+            Menu {
+                Picker("Active phone", selection: Binding(
+                    get: { appState.pairing.pairId },
+                    set: { appState.switchPhone(to: $0) }
+                )) {
+                    ForEach(appState.pairings.phones, id: \.pairId) { Text($0.phoneName ?? "").tag($0.pairId) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                HStack(spacing: 5) {
+                    name
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(LMDTheme.secondaryInk)
+                }
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .help("Switch phone")
+            .accessibilityLabel("Active phone")
+            .accessibilityValue(appState.phoneName)
+        } else {
+            name
+        }
+    }
+
+    private var name: some View {
+        Text(appState.phoneName)
+            .foregroundStyle(LMDTheme.ink)
+            .lineLimit(1)
     }
 }
 

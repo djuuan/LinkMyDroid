@@ -143,6 +143,10 @@ public final class NotificationManager: NSObject, UNUserNotificationCenterDelega
         }
     }
 
+    public func removeBanners() {
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+
     public func handleRemove(_ remove: NotificationRemovePayload) {
         items.removeAll { $0.key == remove.key }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [remove.key])

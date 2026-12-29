@@ -61,6 +61,8 @@ class LinkTransport(
 
     @Volatile private var lanSocket: Socket? = null
     @Volatile private var lanOut: OutputStream? = null
+    /** The Mac hangs up on a phone it isn't using right now, so the link counts only once it has answered. */
+    @Volatile private var lanVerified = false
     @Volatile private var relaySocket: WebSocket? = null
     @Volatile private var relayMacOnline: Boolean = false
     @Volatile private var currentRoute: TransportRoute = TransportRoute.DISCONNECTED
@@ -224,8 +226,6 @@ class LinkTransport(
                     lanOut = sock.getOutputStream()
                     lastRecvEpoch = 0
                     lastRecvSeq = 0
-                    listener.onLog("Connected to Mac over LAN ($host:$port)")
-                    updateRoute()
                     sendJson(LMDFrameType.PING, JSONObject().put("ts", System.currentTimeMillis()))
 
                     val din = DataInputStream(sock.getInputStream())
@@ -238,6 +238,11 @@ class LinkTransport(
                         val body = ByteArray(bodyLen)
                         din.readFully(body)
                         val frame = LMDCodec.decodeFrameBody(body, k, LMDDirection.MAC_TO_PHONE)
+                        if (!lanVerified) {
+                            lanVerified = true
+                            listener.onLog("Connected to Mac over LAN ($host:$port)")
+                            updateRoute()
+                        }
                         handleVerifiedFrame(frame)
                     }
                 } catch (_: Throwable) {
@@ -329,11 +334,12 @@ class LinkTransport(
         try { lanSocket?.close() } catch (_: Throwable) {}
         lanSocket = null
         lanOut = null
+        lanVerified = false
     }
 
     private fun updateRoute() {
         val next = when {
-            lanSocket?.isConnected == true && lanSocket?.isClosed == false -> TransportRoute.LAN
+            lanVerified && lanSocket?.isClosed == false -> TransportRoute.LAN
             relaySocket != null && relayMacOnline -> TransportRoute.RELAY
             else -> TransportRoute.DISCONNECTED
         }

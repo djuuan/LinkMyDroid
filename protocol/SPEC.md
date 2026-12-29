@@ -1,10 +1,10 @@
 # LinkMyDroid Wire Protocol Specification (`LMD1`)
 
-Encrypted binary protocol connecting one macOS host and one Android device over direct LAN TCP or an optional zero-knowledge WebSocket relay.
+Encrypted binary protocol connecting a macOS host and an Android device over direct LAN TCP or an optional zero-knowledge WebSocket relay.
 
 ## 1. Pairing & Identity
 
-Pairing is initiated on the Mac, which generates:
+Pairing is initiated on the Mac, which generates a new record for each phone:
 - `pairId`: 16-byte random identifier, hex-encoded (32 lowercase hex chars).
 - `masterKey`: 32-byte cryptographically random secret, base64url-encoded (no padding).
 - `macId`: UUIDv4 string identifying the Mac.
@@ -14,6 +14,8 @@ Pairing is initiated on the Mac, which generates:
 - `bleUuid`: 128-bit UUID advertised by the paired Android phone for proximity auto-lock (default base namespace `8D3A0001-5B9C-4E1A-9F72-6C4E12A80001` or per-pair random UUID).
 - `relayUrl`: Optional `wss://` or `ws://` relay endpoint.
 - `relayToken`: Optional bearer token for the self-hosted relay.
+
+A Mac can keep records of several phones, but uses one at a time: it advertises that `pairId`, joins that relay room, and accepts only that key.
 
 ### QR Payload URI Format
 
@@ -42,6 +44,8 @@ There is no handshake. Every frame carries what the receiver needs to decrypt it
   - Bytes `6..9`: `epoch` (`uint32` big-endian)
   - Bytes `10..17`: `seq` (`uint64` big-endian)
 - Cipher: **ChaCha20-Poly1305** (IETF RFC 8439, 12-byte nonce, 16-byte tag appended to ciphertext).
+
+On a new LAN connection the phone sends the first frame, a `PING`. The Mac sends nothing before that frame decrypts with the active key. It then drops the previous connection and answers with its own `PING`. It closes the connection if the frame does not decrypt, or if none arrives within 5 seconds. The phone treats the link as up once it has decrypted a frame from the Mac, and otherwise tries again.
 
 A receiver drops a frame whose `seq` is not higher than the last one in the current epoch. It accepts any new epoch, and forgets the last one on a new LAN connection, so frames recorded earlier can be replayed under their old epoch. See `SECURITY.md`.
 
@@ -118,4 +122,5 @@ All `relativePath` values received over `FILE_OFFER` MUST be sanitized before wr
 
 - **Bonjour / mDNS**: `_linkmydroid._tcp.`
 - **Default TCP port**: `47821`
+- **Instance name**: `LinkMyDroid <pairIdPrefix8>`
 - **TXT records**: `pid=<pairIdPrefix8>`, `v=1`, `name=<macName>`

@@ -30,6 +30,8 @@ public final class ProximityLockManager: NSObject, CBCentralManagerDelegate {
         } else {
             targetUUID = nil
         }
+        latestRSSI = nil
+        smoothedRSSI = nil
         updateScanning()
     }
 
@@ -53,7 +55,7 @@ public final class ProximityLockManager: NSObject, CBCentralManagerDelegate {
     private func startScan(uuid: CBUUID) {
         bluetoothState = "Scanning"
         lastNearDate = Date()
-        lockedForCurrentAway = false
+        lockedForCurrentAway = true // a phone can only leave once it has been near
         central?.scanForPeripherals(
             withServices: [uuid],
             options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]

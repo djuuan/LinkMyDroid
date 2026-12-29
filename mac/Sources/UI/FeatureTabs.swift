@@ -490,7 +490,8 @@ struct MessagesTab: View {
                 }
             }
         }
-        .onAppear {
+        // Pages stay mounted, so this also loads the conversations when a phone connects later.
+        .onChange(of: appState.isLinked, initial: true) {
             if appState.sms.threads.isEmpty && appState.isLinked {
                 appState.sms.refreshThreads()
             }

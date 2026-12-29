@@ -100,6 +100,96 @@ public struct PairingRecord: Codable, Sendable, Equatable {
     }
 }
 
+/// The phones paired with this Mac, each with its own key. The Mac links to the active one only.
+///
+/// A record without a phone name is new: no phone has connected with it yet. There is at most one.
+public struct PairingList: Codable, Sendable, Equatable {
+    public var active: PairingRecord
+    /// The last active one comes first.
+    public private(set) var others: [PairingRecord] = []
+
+    private enum CodingKeys: String, CodingKey { case others }
+
+    public init(active: PairingRecord) {
+        self.active = active
+    }
+
+    /// Stored as the active record plus `others`, so version 1.1.0 and older can read it, and this can read theirs.
+    public init(from decoder: Decoder) throws {
+        active = try PairingRecord(from: decoder)
+        others = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent([PairingRecord].self, forKey: .others) ?? []
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        try active.encode(to: encoder)
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(others, forKey: .others)
+    }
+
+    /// Every phone that has connected, in an order that stays the same when another one becomes active.
+    public var phones: [PairingRecord] {
+        ([active] + others).filter { $0.phoneName != nil }.sorted {
+            ($0.phoneName ?? "", $0.pairId) < ($1.phoneName ?? "", $1.pairId)
+        }
+    }
+
+    public mutating func select(_ pairId: String) {
+        guard let index = others.firstIndex(where: { $0.pairId == pairId }) else { return }
+        let next = others.remove(at: index)
+        others.insert(active, at: 0)
+        active = next
+    }
+
+    /// Makes a new record active, for a phone to scan. One that no phone has used yet is used again.
+    public mutating func selectNew() {
+        guard active.phoneName != nil else { return }
+        if let unused = others.first(where: { $0.phoneName == nil }) {
+            select(unused.pairId)
+        } else {
+            others.insert(active, at: 0)
+            active = replacement
+        }
+    }
+
+    /// Goes back to the last active phone if no phone has used the new record.
+    public mutating func leaveNew() {
+        guard active.phoneName == nil, let last = others.first(where: { $0.phoneName != nil }) else { return }
+        select(last.pairId)
+    }
+
+    public mutating func remove(_ pairId: String) {
+        if pairId == active.pairId {
+            if let next = others.first(where: { $0.phoneName != nil }) ?? others.first {
+                select(next.pairId)
+            } else {
+                active = replacement
+            }
+        }
+        others.removeAll { $0.pairId == pairId }
+    }
+
+    /// Gives the active record a new key, so the phone that used the old one has to pair again.
+    public mutating func resetActive() {
+        others.removeAll { $0.phoneName == nil }
+        active = replacement
+    }
+
+    public mutating func setRelay(url: String?, token: String?) {
+        func updated(_ record: PairingRecord) -> PairingRecord {
+            var record = record
+            record.relayUrl = url
+            record.relayToken = token
+            return record
+        }
+        active = updated(active)
+        others = others.map(updated)
+    }
+
+    private var replacement: PairingRecord {
+        .generateNew(macName: active.macName, relayUrl: active.relayUrl, relayToken: active.relayToken)
+    }
+}
+
 public enum NetworkInfo {
     public static func primaryIPv4Address() -> String? {
         var ifaddr: UnsafeMutablePointer<ifaddrs>?

@@ -266,6 +266,19 @@ public final class FileTransferManager {
         onSendCancel?(FileCancelPayload(transferId: id, reason: "Cancelled by user"))
     }
 
+    /// Stops for good, before another phone takes over.
+    public func shutDown() {
+        let partial = incomingJobs.values.map(\.partURL)
+        for transfer in transfers where transfer.status == .active || transfer.status == .pending {
+            cancelTransfer(transfer.id)
+        }
+        // The next phone would resume a file with the same name from these.
+        for url in partial { try? FileManager.default.removeItem(at: url) }
+        // A file that is still being read must not be offered to the next phone.
+        onSendOffer = nil
+        onSendChunk = nil
+    }
+
     private func finalizeIncoming(job: IncomingJob) {
         try? job.handle?.close()
         job.handle = nil

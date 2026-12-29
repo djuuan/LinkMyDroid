@@ -68,7 +68,15 @@ You can install it over USB from your Mac instead. Keep Play Protect on.
 1. On the Mac, click **Pair Phone**.
 2. On the phone, tap **Scan QR code** and point the camera at the Mac.
 
-The QR code contains the encryption key. Do not share a picture of it. To revoke it, use **Reset Key** in the Mac app's settings and pair again.
+The QR code contains the encryption key. Do not share a picture of it. To revoke it, or to pair the same phone again, use **Settings ▸ Connection ▸ Reset Key** on the Mac.
+
+#### Several phones
+
+Click **+** (**Add Phone**) next to the phone's name on the Mac to pair another one. Each phone gets its own key and stays paired until you remove it in **Settings ▸ Connection**.
+
+The Mac links to one phone at a time. To switch, click the phone's name in the sidebar or the menu bar panel. This stops transfers and casts in progress and clears the last phone's notifications, messages and photos from the Mac. **Add Phone** does the same, even if you close it without pairing.
+
+If you use scrcpy over USB, choose the phone under **Screen Cast ▸ Target Device** after you switch.
 
 ## Permissions
 
