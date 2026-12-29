@@ -8,7 +8,7 @@ Only what the features you use need: clipboard contents, files, notifications, S
 
 ## What is stored
 
-- **Mac:** the pairing key in your Keychain, settings in the app's preferences, and received files in `Downloads/LinkMyDroid` or the folder you choose.
+- **Mac:** the name and pairing key of each paired phone in your Keychain, settings in the app's preferences, and received files in `Downloads/LinkMyDroid` or the folder you choose.
 - **Phone:** the pairing key and settings in the app's private storage, a debugging key if you use background clipboard capture, and received files in `Downloads/LinkMyDroid`.
 - **Relay:** nothing on disk. It keeps connected devices in memory and counts forwarded messages and bytes.
 

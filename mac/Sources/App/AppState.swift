@@ -19,10 +19,11 @@ public final class AppState: TransportDelegate {
     private static let logger = Logger(subsystem: "com.kenny.linkmydroid.mac", category: "app")
     public static let shared = AppState()
 
-    public var pairing: PairingRecord
+    public private(set) var pairings: PairingList
+    /// The active phone's.
+    public var pairing: PairingRecord { pairings.active }
+    public var phoneName: String { pairing.phoneName ?? "Android" }
     public var route: LinkRoute = .disconnected
-    public var phoneName: String = "Android"
-    public var hasPairedDeviceName: Bool = false
     public var phoneBattery: BatterySnapshot?
     public var phoneIpAddress: String?
     public var phoneAdbPort: Int?
@@ -103,16 +104,13 @@ public final class AppState: TransportDelegate {
     }
 
     public init() {
-        let loaded = KeychainStore.loadPairing() ?? {
-            let fresh = PairingRecord.generateNew()
-            KeychainStore.savePairing(fresh)
+        var loaded = KeychainStore.loadPairings() ?? {
+            let fresh = PairingList(active: .generateNew())
+            KeychainStore.savePairings(fresh)
             return fresh
         }()
-        self.pairing = loaded
-        if let savedName = loaded.phoneName, !savedName.isEmpty {
-            self.phoneName = savedName
-            self.hasPairedDeviceName = true
-        }
+        loaded.leaveNew() // in case the app quit while a phone was being added
+        self.pairings = loaded
         let ud = UserDefaults.standard
         if !ud.bool(forKey: "migratedLegacyPrefs"),
            let legacy = UserDefaults(suiteName: "com.kenny.linkmydroid") {
@@ -176,30 +174,86 @@ public final class AppState: TransportDelegate {
         }
     }
 
+    /// Then an ADB device isn't necessarily the active phone.
+    private var hasOtherPhones: Bool { pairings.phones.contains { $0.pairId != pairing.pairId } }
+
+    var pairPhoneTitle: String { pairings.phones.isEmpty ? "Pair Phone" : "Add Phone" }
+
+    /// Shows the QR code for a phone that isn't paired yet.
+    public func beginPairing() {
+        updatePairings { $0.selectNew() }
+        showPairingSheet = true
+        dashboardOpenRequests += 1
+    }
+
+    /// The pairing sheet closed, with or without a phone.
+    public func endPairing() {
+        updatePairings { $0.leaveNew() }
+    }
+
+    public func switchPhone(to pairId: String) {
+        updatePairings { $0.select(pairId) }
+    }
+
+    public func removePhone(_ pairId: String) {
+        updatePairings { $0.remove(pairId) }
+    }
+
     public func regeneratePairing() {
-        let next = PairingRecord.generateNew(
-            macName: pairing.macName,
-            relayUrl: pairing.relayUrl,
-            relayToken: pairing.relayToken
-        )
-        pairing = next
-        phoneName = "Android"
-        hasPairedDeviceName = false
-        phoneBattery = nil
-        unreadNotificationKeys.removeAll()
-        phoneDisplay.stop()
-        KeychainStore.savePairing(next)
-        proximity.configure(bleUuid: next.bleUuid)
-        transport.start(with: next)
+        updatePairings { $0.resetActive() }
         appendLog("Generated new pairing identity")
+    }
+
+    /// Saves the change. If it makes another record active, the Mac links to that one, with nothing left of the last phone.
+    private func updatePairings(_ change: (inout PairingList) -> Void) {
+        var next = pairings
+        change(&next)
+        guard next != pairings else { return }
+        let changesPhone = next.active.pairId != pairing.pairId
+        if changesPhone {
+            // Before the switch, so that the last phone still hears that these stop.
+            files.shutDown()
+            stopCast()
+            phoneDisplay.stop()
+        }
+        pairings = next
+        KeychainStore.savePairings(next)
+        // The sheet shows the active record's key, and a paired phone's must not be scanned by another one.
+        if next.active.phoneName != nil { showPairingSheet = false }
+        guard changesPhone else { return }
+
+        route = .disconnected
+        phoneBattery = nil
+        phoneIpAddress = nil
+        phoneAdbPort = nil
+        phoneCanShareScreen = false
+        phoneCanBeDisplay = false
+        // Two phones can use the same notification keys, conversation IDs and photo IDs.
+        clearNotifications()
+        notifications.removeBanners()
+        sms = SmsManager()
+        photos = PhotoManager()
+        media = MediaManager()
+        let downloads = files.downloadsDirectory
+        files = FileTransferManager()
+        files.downloadsDirectory = downloads
+        screenCast.selectedSerial = nil
+        screenCast.lastError = nil
+        screenShare.lastError = nil
+        wireCallbacks()
+        screenCast.refreshDevices()
+
+        proximity.configure(bleUuid: pairing.bleUuid)
+        transport.start(with: pairing)
+        appendLog("Active phone -> \(pairing.phoneName ?? "new phone")")
     }
 
     public func updateRelaySettings(url: String?, token: String?) {
         let trimmedUrl = url?.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedTok = token?.trimmingCharacters(in: .whitespacesAndNewlines)
-        pairing.relayUrl = (trimmedUrl?.isEmpty == false) ? trimmedUrl : nil
-        pairing.relayToken = (trimmedTok?.isEmpty == false) ? trimmedTok : nil
-        KeychainStore.savePairing(pairing)
+        updatePairings {
+            $0.setRelay(url: trimmedUrl?.isEmpty == false ? trimmedUrl : nil, token: trimmedTok?.isEmpty == false ? trimmedTok : nil)
+        }
         transport.start(with: pairing)
         appendLog("Updated relay settings")
     }
@@ -280,6 +334,17 @@ public final class AppState: TransportDelegate {
     public func startCast() {
         switch castMode {
         case .scrcpy:
+            if hasOtherPhones, screenCast.selectedSerial == nil {
+                // ADB can still list another phone, so cast this one's address and nothing else.
+                if let ip = phoneIpAddress, let port = phoneAdbPort {
+                    screenCast.connectWireless(host: ip, port: port, thenCast: true)
+                } else {
+                    screenCast.lastError = "Choose \(phoneName) as the target device, or turn on Wireless debugging on it."
+                    dashboardSection = .screen
+                    dashboardOpenRequests += 1
+                }
+                return
+            }
             if let ip = phoneIpAddress, let port = phoneAdbPort, screenCast.devices.isEmpty {
                 screenCast.connectWireless(host: ip, port: port)
             }
@@ -418,6 +483,11 @@ public final class AppState: TransportDelegate {
             self?.transport.sendJSON(frameType: .photoFullReq, value: PhotoFullReqPayload(id: id))
         }
 
+        screenCast.canPickByItself = { [weak self] device in
+            guard let self, self.hasOtherPhones else { return true }
+            return self.phoneIpAddress.map { device.serial.hasPrefix("\($0):") } ?? false
+        }
+
         media.onSendCommand = { [weak self] cmd in
             self?.transport.sendJSON(frameType: .mediaCommand, value: cmd)
         }
@@ -425,9 +495,9 @@ public final class AppState: TransportDelegate {
 
     // MARK: - TransportDelegate
 
-    public nonisolated func transportDidChangeRoute(_ route: LinkRoute) {
+    public nonisolated func transportDidChangeRoute(_ route: LinkRoute, pairId: String) {
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, pairId == self.pairing.pairId else { return }
             self.route = route
             self.appendLog("Route changed -> \(route.rawValue)")
             if route != .disconnected {
@@ -436,9 +506,10 @@ public final class AppState: TransportDelegate {
         }
     }
 
-    public nonisolated func transportDidReceiveFrame(_ frame: LMDDecodedFrame) {
+    public nonisolated func transportDidReceiveFrame(_ frame: LMDDecodedFrame, pairId: String) {
         Task { @MainActor [weak self] in
-            self?.handleDecodedFrame(frame)
+            guard let self, pairId == self.pairing.pairId else { return }
+            self.handleDecodedFrame(frame)
         }
     }
 
@@ -453,17 +524,12 @@ public final class AppState: TransportDelegate {
         switch frame.frameType {
         case .deviceStatus:
             if let st = try? dec.decode(DeviceStatusPayload.self, from: frame.payload) {
-                phoneName = st.deviceName
-                hasPairedDeviceName = true
                 phoneBattery = BatterySnapshot(level: st.batteryLevel, isCharging: st.isCharging)
                 phoneIpAddress = st.ipAddress
                 phoneAdbPort = st.adbPort
                 phoneCanShareScreen = st.screenShare ?? false
                 phoneCanBeDisplay = st.macDisplay ?? false
-                if pairing.phoneName != st.deviceName {
-                    pairing.phoneName = st.deviceName
-                    KeychainStore.savePairing(pairing)
-                }
+                updatePairings { $0.active.phoneName = st.deviceName }
             }
         case .clipboardText:
             if let clip = try? dec.decode(ClipboardTextPayload.self, from: frame.payload) {

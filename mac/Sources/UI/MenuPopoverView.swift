@@ -62,9 +62,8 @@ struct MenuPopoverView: View {
                 popoverMenuItem(appState.isCasting ? "Stop Screen Cast" : "Cast Screen", shortcut: "") {
                     appState.toggleQuickCast()
                 }
-                popoverMenuItem("Pairing QR…", shortcut: "") {
-                    appState.showPairingSheet = true
-                    onOpenDashboard()
+                popoverMenuItem("\(appState.pairPhoneTitle)…", shortcut: "") {
+                    appState.beginPairing()
                 }
                 popoverMenuItem("Settings…", shortcut: "⌘,") {
                     onOpenSettings()
@@ -88,10 +87,8 @@ struct MenuPopoverView: View {
                 tint: appState.isLinked ? LMDTheme.onAccentContainer : LMDTheme.secondaryInk
             )
             VStack(alignment: .leading, spacing: 3) {
-                Text(appState.phoneName)
+                PhoneSwitcher(appState: appState)
                     .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(LMDTheme.ink)
-                    .lineLimit(1)
                 HStack(spacing: 6) {
                     LMDStatusDot(route: appState.route)
                     Text(appState.isLinked ? "Connected" : "Waiting for phone")

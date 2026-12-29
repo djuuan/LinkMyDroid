@@ -310,7 +310,7 @@ private fun PairOnboardingScreen(
 
         Surface(color = cs.surfaceContainer, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                StepLine("1", "Open LinkMyDroid on your Mac and click Pair Phone (or Pairing QR).")
+                StepLine("1", "Open LinkMyDroid on your Mac and click Pair Phone (or Add Phone).")
                 StepLine("2", "Scan the QR code with this phone. Both devices connect over your Wi-Fi.")
             }
         }

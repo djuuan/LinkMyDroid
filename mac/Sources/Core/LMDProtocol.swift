@@ -289,10 +289,6 @@ public struct LMDStreamDeframer: Sendable {
         }
         return bodies
     }
-
-    public mutating func reset() {
-        buffer.removeAll(keepingCapacity: false)
-    }
 }
 
 // MARK: - Typed Wire Payloads

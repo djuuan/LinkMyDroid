@@ -8,8 +8,9 @@ public enum LinkRoute: String, Sendable {
 }
 
 public protocol TransportDelegate: AnyObject, Sendable {
-    func transportDidChangeRoute(_ route: LinkRoute)
-    func transportDidReceiveFrame(_ frame: LMDDecodedFrame)
+    /// `pairId` is the pairing the transport ran with, as the app can have moved on to another phone since.
+    func transportDidChangeRoute(_ route: LinkRoute, pairId: String)
+    func transportDidReceiveFrame(_ frame: LMDDecodedFrame, pairId: String)
     func transportDidLog(_ message: String)
 }
 
@@ -20,7 +21,9 @@ public final class TransportManager: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.kenny.linkmydroid.transport")
     private var listener: NWListener?
     private var activeLanConn: NWConnection?
-    private var deframer = LMDStreamDeframer()
+    /// Connections that haven't shown yet that they have the active phone's key.
+    private var unverifiedLanConns: [NWConnection] = []
+    private var refusedHosts: Set<String> = []
 
     private var relaySession: URLSession?
     private var relayTask: URLSessionWebSocketTask?
@@ -137,7 +140,8 @@ public final class TransportManager: @unchecked Sendable {
                 "pid": String(pairing.pairId.prefix(8)),
                 "name": pairing.macName,
             ])
-            l.service = NWListener.Service(name: pairing.macName, type: Self.bonjourType, domain: nil, txtRecord: txt)
+            // A name of its own for each pairing, so that a phone sees a new service when the Mac switches to it.
+            l.service = NWListener.Service(name: "LinkMyDroid \(pairing.pairId.prefix(8))", type: Self.bonjourType, domain: nil, txtRecord: txt)
             l.stateUpdateHandler = { [weak self] state in
                 guard let self else { return }
                 switch state {
@@ -168,48 +172,49 @@ public final class TransportManager: @unchecked Sendable {
         }
     }
 
+    /// Other paired phones keep trying to connect too, so a connection replaces the active one only after its first
+    /// frame decrypts with the active phone's key.
     private func acceptLanConnectionLocked(_ conn: NWConnection) {
-        log("Incoming LAN connection from \(conn.endpoint)")
-        activeLanConn?.cancel()
-        activeLanConn = conn
-        deframer.reset()
-        lastRecvEpoch = 0
-        lastRecvSeq = 0
-
+        unverifiedLanConns.append(conn)
         conn.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
             switch state {
             case .ready:
-                self.log("LAN connection active")
-                self.updateRouteLocked()
-                self.sendJSONInternal(frameType: .ping, value: PingPongPayload())
-                self.readNextLanChunkLocked(conn)
+                self.readNextLanChunkLocked(conn, deframer: LMDStreamDeframer())
             case .failed(let err):
-                self.log("LAN connection failed: \(err)")
-                if self.activeLanConn === conn {
-                    self.activeLanConn = nil
-                    self.updateRouteLocked()
-                }
+                if self.activeLanConn === conn { self.log("LAN connection failed: \(err)") }
+                self.dropLanConnectionLocked(conn)
             case .cancelled:
-                if self.activeLanConn === conn {
-                    self.activeLanConn = nil
-                    self.updateRouteLocked()
-                }
+                self.dropLanConnectionLocked(conn)
             default:
                 break
             }
         }
         conn.start(queue: queue)
+        queue.asyncAfter(deadline: .now() + 5) { [weak self] in
+            if self?.unverifiedLanConns.contains(where: { $0 === conn }) == true { conn.cancel() }
+        }
     }
 
-    private func readNextLanChunkLocked(_ conn: NWConnection) {
+    private func dropLanConnectionLocked(_ conn: NWConnection) {
+        unverifiedLanConns.removeAll { $0 === conn }
+        if activeLanConn === conn {
+            activeLanConn = nil
+            updateRouteLocked()
+        }
+    }
+
+    private func readNextLanChunkLocked(_ conn: NWConnection, deframer: LMDStreamDeframer) {
         conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
             guard let self else { return }
+            var deframer = deframer
             if let data, !data.isEmpty {
                 do {
-                    let bodies = try self.deframer.append(data)
-                    for body in bodies {
-                        self.handleEncryptedBodyLocked(body)
+                    for body in try deframer.append(data) {
+                        guard self.handleLanBodyLocked(body, from: conn) else {
+                            conn.cancel()
+                            return
+                        }
                     }
                 } catch {
                     self.log("LAN framing error: \(error)")
@@ -219,14 +224,45 @@ public final class TransportManager: @unchecked Sendable {
             }
             if isComplete || error != nil {
                 conn.cancel()
-                if self.activeLanConn === conn {
-                    self.activeLanConn = nil
-                    self.updateRouteLocked()
-                }
+                self.dropLanConnectionLocked(conn)
                 return
             }
-            self.readNextLanChunkLocked(conn)
+            self.readNextLanChunkLocked(conn, deframer: deframer)
         }
+    }
+
+    /// False when the connection has to be closed.
+    private func handleLanBodyLocked(_ body: Data, from conn: NWConnection) -> Bool {
+        guard let keys else { return false }
+        let isActive = activeLanConn === conn
+        // Neither: a newer connection has replaced this one.
+        guard isActive || unverifiedLanConns.contains(where: { $0 === conn }) else { return false }
+        do {
+            let frame = try LMDCodec.decodeFrameBody(body, keys: keys, expectedDirection: .phoneToMac)
+            if !isActive { activateLanConnectionLocked(conn) }
+            dispatchVerifiedFrameLocked(frame)
+            return true
+        } catch {
+            if isActive {
+                log("Rejected frame: \(error)")
+            } else if case .hostPort(let host, _) = conn.endpoint, refusedHosts.insert("\(host)").inserted {
+                // Once per host: a phone that isn't the active one tries again every few seconds.
+                log("Refused \(host): it doesn't have the active phone's key")
+            }
+            return isActive
+        }
+    }
+
+    private func activateLanConnectionLocked(_ conn: NWConnection) {
+        let previous = activeLanConn
+        unverifiedLanConns.removeAll { $0 === conn }
+        activeLanConn = conn
+        previous?.cancel()
+        lastRecvEpoch = 0
+        lastRecvSeq = 0
+        log("LAN connection active from \(conn.endpoint)")
+        updateRouteLocked()
+        sendJSONInternal(frameType: .ping, value: PingPongPayload())
     }
 
     // MARK: - Optional Relay WebSocket
@@ -305,17 +341,8 @@ public final class TransportManager: @unchecked Sendable {
 
     // MARK: - Frame Handling & Heartbeat
 
-    private func handleEncryptedBodyLocked(_ body: Data) {
-        guard let keys else { return }
-        do {
-            let frame = try LMDCodec.decodeFrameBody(body, keys: keys, expectedDirection: .phoneToMac)
-            dispatchVerifiedFrameLocked(frame)
-        } catch {
-            log("Rejected frame: \(error)")
-        }
-    }
-
     private func dispatchVerifiedFrameLocked(_ frame: LMDDecodedFrame) {
+        guard let pairId = pairing?.pairId else { return }
         if frame.epoch == lastRecvEpoch {
             guard frame.seq > lastRecvSeq else {
                 log("Dropped replayed frame seq=\(frame.seq)")
@@ -334,7 +361,7 @@ public final class TransportManager: @unchecked Sendable {
         if frame.frameType == .pong {
             return
         }
-        delegate?.transportDidReceiveFrame(frame)
+        delegate?.transportDidReceiveFrame(frame, pairId: pairId)
     }
 
     private func sendJSONInternal<T: Encodable>(frameType: LMDFrameType, value: T) {
@@ -374,7 +401,7 @@ public final class TransportManager: @unchecked Sendable {
         }
         if next != currentRoute {
             currentRoute = next
-            delegate?.transportDidChangeRoute(next)
+            if let pairId = pairing?.pairId { delegate?.transportDidChangeRoute(next, pairId: pairId) }
         }
     }
 
@@ -385,6 +412,9 @@ public final class TransportManager: @unchecked Sendable {
         relayReconnectWork = nil
         activeLanConn?.cancel()
         activeLanConn = nil
+        unverifiedLanConns.forEach { $0.cancel() }
+        unverifiedLanConns.removeAll()
+        refusedHosts.removeAll()
         listener?.cancel()
         listener = nil
         relayTask?.cancel(with: .normalClosure, reason: nil)
@@ -392,7 +422,6 @@ public final class TransportManager: @unchecked Sendable {
         relaySession?.invalidateAndCancel()
         relaySession = nil
         relayPeerOnline = false
-        deframer.reset()
         updateRouteLocked()
     }
 

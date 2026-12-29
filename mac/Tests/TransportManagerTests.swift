@@ -2,7 +2,7 @@ import Foundation
 import Network
 import XCTest
 
-/// Speaks just enough of the phone side to connect over loopback and, optionally, answer pings.
+/// Speaks just enough of the phone side to connect over loopback: a ping first, then optionally answers to pings.
 private final class FakePhone: @unchecked Sendable {
     private let queue = DispatchQueue(label: "fake-phone")
     private let conn: NWConnection
@@ -11,16 +11,27 @@ private final class FakePhone: @unchecked Sendable {
     private var deframer = LMDStreamDeframer()
     private var seq: UInt64 = 0
     let closed = XCTestExpectation(description: "Mac closed the connection")
+    private(set) var isClosed = false
 
     init(port: UInt16, keys: LMDDerivedKeys, answers: Bool) {
         conn = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
         self.keys = keys
         self.answers = answers
         conn.start(queue: queue)
+        queue.async { self.send(.ping) }
         read()
     }
 
     func close() { conn.cancel() }
+
+    private func send(_ type: LMDFrameType) {
+        seq += 1
+        let wire = try? LMDCodec.encodeFrame(
+            keys: keys, direction: .phoneToMac, frameType: type,
+            epoch: 7, seq: seq, plaintext: Data("{\"ts\":1}".utf8)
+        )
+        conn.send(content: wire, completion: .contentProcessed { _ in })
+    }
 
     private func read() {
         conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
@@ -29,14 +40,14 @@ private final class FakePhone: @unchecked Sendable {
                 guard self.answers,
                       let frame = try? LMDCodec.decodeFrameBody(body, keys: self.keys, expectedDirection: .macToPhone),
                       frame.frameType == .ping else { continue }
-                self.seq += 1
-                let pong = try? LMDCodec.encodeFrame(
-                    keys: self.keys, direction: .phoneToMac, frameType: .pong,
-                    epoch: 7, seq: self.seq, plaintext: Data("{\"ts\":1}".utf8)
-                )
-                self.conn.send(content: pong, completion: .contentProcessed { _ in })
+                self.send(.pong)
             }
-            if isComplete || error != nil { self.closed.fulfill() } else { self.read() }
+            if isComplete || error != nil {
+                self.isClosed = true
+                self.closed.fulfill()
+            } else {
+                self.read()
+            }
         }
     }
 }
@@ -106,5 +117,58 @@ final class TransportManagerTests: XCTestCase {
         await fulfillment(of: [silent.closed], timeout: 5)
         let back = await connect(transport, port: port, keys: keys, answers: true)
         XCTAssertNotNil(back)
+    }
+
+    func testOnlyTheActivePhoneGetsTheLink() async throws {
+        let port: UInt16 = 47994
+        let first = PairingRecord.generateNew(macName: "Test"), second = PairingRecord.generateNew(macName: "Test")
+        let transport = TransportManager(port: port)
+        defer { transport.stop() }
+        transport.start(with: first)
+        let connected = await connect(transport, port: port, keys: try first.derivedKeys(), answers: true)
+        let active = try XCTUnwrap(connected)
+
+        // Another paired phone keeps trying. It is refused, and the active one doesn't notice.
+        let other = FakePhone(port: port, keys: try second.derivedKeys(), answers: true)
+        await fulfillment(of: [other.closed], timeout: 2)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertFalse(active.isClosed)
+        XCTAssertEqual(transport.currentRoute, .lan)
+
+        transport.start(with: second)
+        await fulfillment(of: [active.closed], timeout: 2)
+        let switched = await connect(transport, port: port, keys: try second.derivedKeys(), answers: true)
+        XCTAssertNotNil(switched, "The other phone could not connect after the switch")
+    }
+
+    func testSamePhoneCanReplaceItsOwnConnection() async throws {
+        let port: UInt16 = 47995
+        let pairing = PairingRecord.generateNew(macName: "Test")
+        let keys = try pairing.derivedKeys()
+        let transport = TransportManager(port: port)
+        defer { transport.stop() }
+        transport.start(with: pairing)
+        let connected = await connect(transport, port: port, keys: keys, answers: true)
+        let old = try XCTUnwrap(connected)
+
+        let new = FakePhone(port: port, keys: keys, answers: true)
+        await fulfillment(of: [old.closed], timeout: 2)
+        new.closed.isInverted = true
+        await fulfillment(of: [new.closed], timeout: 0.5)
+        XCTAssertEqual(transport.currentRoute, .lan)
+    }
+
+    func testSilentConnectionIsClosed() async throws {
+        let port: UInt16 = 47996
+        let transport = TransportManager(port: port)
+        defer { transport.stop() }
+        transport.start(with: PairingRecord.generateNew(macName: "Test"))
+        try await Task.sleep(for: .milliseconds(500))
+        let conn = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
+        let closed = XCTestExpectation(description: "Mac closed the connection")
+        conn.start(queue: .global())
+        conn.receive(minimumIncompleteLength: 1, maximumLength: 1) { _, _, _, _ in closed.fulfill() }
+        await fulfillment(of: [closed], timeout: 7)
+        XCTAssertEqual(transport.currentRoute, .disconnected)
     }
 }

@@ -30,6 +30,8 @@ public final class ScreenCastManager {
     public var statusMessage: String = "Ready"
     public var lastError: String?
     public var wirelessAddress: String = ""
+    /// Whether to select this device without asking. Any, unless the app knows it can be the wrong phone.
+    public var canPickByItself: (CastDevice) -> Bool = { _ in true }
 
     private var castProcess: Process?
 
@@ -70,20 +72,21 @@ public final class ScreenCastManager {
                 guard let self else { return }
                 self.devices = parsed
                 if self.selectedSerial == nil || !parsed.contains(where: { $0.serial == self.selectedSerial }) {
-                    self.selectedSerial = parsed.first(where: { $0.state == "device" })?.serial ?? parsed.first?.serial
+                    let candidates = parsed.filter(self.canPickByItself)
+                    self.selectedSerial = candidates.first(where: { $0.state == "device" })?.serial ?? candidates.first?.serial
                 }
                 self.statusMessage = parsed.isEmpty ? "No ADB devices detected" : "\(parsed.count) device(s) available"
             }
         }
     }
 
-    public func connectWireless(host: String, port: Int) {
+    public func connectWireless(host: String, port: Int, thenCast: Bool = false) {
         let target = "\(host):\(port)"
         wirelessAddress = target
-        connectWirelessTarget(target)
+        connectWirelessTarget(target, thenCast: thenCast)
     }
 
-    public func connectWirelessTarget(_ target: String) {
+    public func connectWirelessTarget(_ target: String, thenCast: Bool = false) {
         let trimmed = target.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let adb = adbURL else { return }
         statusMessage = "Connecting to \(trimmed)…"
@@ -95,6 +98,10 @@ public final class ScreenCastManager {
                 if out.lowercased().contains("connected") {
                     self.statusMessage = out.trimmingCharacters(in: .whitespacesAndNewlines)
                     self.refreshDevices()
+                    // Asked again, as connecting takes a while and the user can switch phones meanwhile.
+                    if thenCast, self.canPickByItself(CastDevice(serial: trimmed, state: "device", model: nil)) {
+                        self.startCast(serial: trimmed)
+                    }
                 } else {
                     self.lastError = out.trimmingCharacters(in: .whitespacesAndNewlines)
                     self.statusMessage = "Wireless ADB connect failed"

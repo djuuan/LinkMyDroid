@@ -6,8 +6,8 @@ public enum KeychainStore {
     private static let legacyService = "com.kenny.linkmydroid"
     private static let pairingAccount = "pairing-record-v1"
 
-    public static func savePairing(_ record: PairingRecord) {
-        guard let data = try? JSONEncoder().encode(record) else { return }
+    public static func savePairings(_ pairings: PairingList) {
+        guard let data = try? JSONEncoder().encode(pairings) else { return }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -24,23 +24,23 @@ public enum KeychainStore {
         }
     }
 
-    public static func loadPairing() -> PairingRecord? {
+    public static func loadPairings() -> PairingList? {
         if let rec = loadFromKeychain(service: service) {
             return rec
         }
         if let data = loadFallback(),
-           let rec = try? JSONDecoder().decode(PairingRecord.self, from: data) {
-            savePairing(rec)
+           let rec = try? JSONDecoder().decode(PairingList.self, from: data) {
+            savePairings(rec)
             return rec
         }
         if let legacy = loadFromKeychain(service: legacyService) {
-            savePairing(legacy)
+            savePairings(legacy)
             return legacy
         }
         return nil
     }
 
-    private static func loadFromKeychain(service svc: String) -> PairingRecord? {
+    private static func loadFromKeychain(service svc: String) -> PairingList? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: svc,
@@ -51,7 +51,7 @@ public enum KeychainStore {
         var result: AnyObject?
         if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
            let data = result as? Data,
-           let rec = try? JSONDecoder().decode(PairingRecord.self, from: data) {
+           let rec = try? JSONDecoder().decode(PairingList.self, from: data) {
             return rec
         }
         return nil

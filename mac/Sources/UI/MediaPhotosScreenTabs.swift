@@ -189,6 +189,9 @@ struct ScreenTab: View {
                         ) {
                             if !appState.screenCast.devices.isEmpty {
                                 Picker("", selection: $appState.screenCast.selectedSerial) {
+                                    if appState.screenCast.selectedSerial == nil {
+                                        Text("Choose…").tag(String?.none)
+                                    }
                                     ForEach(appState.screenCast.devices) { dev in
                                         Text("\(dev.model ?? dev.serial) (\(dev.serial))").tag(Optional(dev.serial))
                                     }
@@ -308,6 +311,7 @@ struct SettingsWindowView: View {
     @State private var relayUrl: String = ""
     @State private var relayToken: String = ""
     @State private var showAbout = false
+    @State private var phoneToRemove: PairingRecord?
 
     var body: some View {
         TabView {
@@ -471,7 +475,38 @@ struct SettingsWindowView: View {
     }
 
     private var connectionTab: some View {
-        settingsPage(height: 390) {
+        settingsPage(height: 460) {
+            LMDSectionCard(title: "Phones") {
+                ForEach(appState.pairings.phones, id: \.pairId) { phone in
+                    phoneRow(phone, divider: phone.pairId != appState.pairings.phones.first?.pairId)
+                }
+                LMDSettingRow(
+                    label: "Add a phone",
+                    note: "The Mac links to one phone at a time. The others stay paired.",
+                    divider: !appState.pairings.phones.isEmpty
+                ) {
+                    LMDTextButton(title: "\(appState.pairPhoneTitle)…", height: 28) {
+                        appState.beginPairing()
+                    }
+                }
+                if let name = appState.pairing.phoneName {
+                    LMDSettingRow(label: "Reset the key of \(name)", note: "Disconnects it and shows a new QR code. Use this to pair the same phone again.") {
+                        LMDTextButton(title: "Reset Key", variant: .danger, height: 28) {
+                            appState.regeneratePairing()
+                            appState.beginPairing()
+                        }
+                    }
+                }
+            }
+            .confirmationDialog(
+                "Remove \(phoneToRemove?.phoneName ?? "")?",
+                isPresented: Binding(get: { phoneToRemove != nil }, set: { if !$0 { phoneToRemove = nil } }),
+                presenting: phoneToRemove
+            ) { phone in
+                Button("Remove", role: .destructive) { appState.removePhone(phone.pairId) }
+            } message: { _ in
+                Text("Its key is deleted from this Mac. To use the phone again, you have to pair it again.")
+            }
             LMDSectionCard(title: "Relay Server (Optional)") {
                 LMDSettingRow(label: "Relay WebSocket URL", divider: false) {
                     TextField("wss://relay.example.com/ws", text: $relayUrl)
@@ -489,17 +524,21 @@ struct SettingsWindowView: View {
                     }
                 }
             }
-            LMDSectionCard(title: "Pairing") {
-                LMDSettingRow(label: "Pairing QR Code", note: "Pair ID: \(String(appState.pairing.pairId.prefix(12)))… · LMD1 ChaCha20-Poly1305", divider: false) {
-                    LMDTextButton(title: "Show QR…", height: 28) {
-                        appState.showPairingSheet = true
-                    }
+        }
+    }
+
+    private func phoneRow(_ phone: PairingRecord, divider: Bool) -> some View {
+        let active = phone.pairId == appState.pairing.pairId
+        return LMDSettingRow(
+            label: phone.phoneName ?? "",
+            note: active ? (appState.isLinked ? "Active · Connected" : "Active · Waiting for phone") : "Paired",
+            divider: divider
+        ) {
+            HStack(spacing: 8) {
+                if !active {
+                    LMDTextButton(title: "Switch", height: 28) { appState.switchPhone(to: phone.pairId) }
                 }
-                LMDSettingRow(label: "Reset pairing & generate new key", note: "Disconnects your current phone and rotates the master key.") {
-                    LMDTextButton(title: "Reset Key", variant: .danger, height: 28) {
-                        appState.regeneratePairing()
-                    }
-                }
+                LMDTextButton(title: "Remove…", variant: .danger, height: 28) { phoneToRemove = phone }
             }
         }
     }
@@ -544,7 +583,9 @@ struct PairingSheet: View {
             Text("Pair Your Android Phone")
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(LMDTheme.ink)
-            Text("Open LinkMyDroid on your phone and scan this QR code.")
+            Text(appState.pairings.phones.isEmpty
+                ? "Open LinkMyDroid on your phone and scan this QR code."
+                : "Open LinkMyDroid on the new phone and scan this QR code. Your other phones stay paired.")
                 .font(.system(size: 12.5))
                 .foregroundStyle(LMDTheme.secondaryInk)
                 .multilineTextAlignment(.center)
@@ -578,7 +619,9 @@ struct PairingSheet: View {
                     appState.regeneratePairing()
                 }
                 Spacer()
-                LMDTextButton(title: "Done", variant: .accent) { dismiss() }
+                // The sheet closes by itself once the phone connects.
+                LMDTextButton(title: "Close") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
             }
         }
         .padding(24)
