@@ -7,7 +7,7 @@
 5. Commit, then tag and publish:
 
 ```sh
-VERSION=1.0.1
+VERSION=1.1.0
 (cd out && shasum -a 256 LinkMyDroid.dmg LinkMyDroid-Cast.dmg LinkMyDroid.apk > SHA256SUMS)
 git tag "v$VERSION" && git push origin main "v$VERSION"
 awk '/^## /{n++} n==1' CHANGELOG.md | tail -n +2 > out/notes.md

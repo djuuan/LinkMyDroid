@@ -375,7 +375,7 @@ struct SettingsWindowView: View {
             }
             LMDSectionCard(title: "About") {
                 LMDSettingRow(
-                    label: "LinkMyDroid \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1")",
+                    label: "LinkMyDroid \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0")",
                     note: "MIT License · \(Bundle.main.bundleIdentifier ?? "com.kenny.linkmydroid.mac")",
                     divider: false
                 ) {
@@ -516,7 +516,7 @@ struct SettingsWindowView: View {
                 .font(.system(size: 12.5))
                 .foregroundStyle(LMDTheme.secondaryInk)
                 .multilineTextAlignment(.center)
-            LMDChip(icon: "checkmark.seal.fill", text: "Version 1.0.1 · MIT License")
+            LMDChip(icon: "checkmark.seal.fill", text: "Version 1.1.0 · MIT License")
             Text("Bundle ID: \(Bundle.main.bundleIdentifier ?? "com.kenny.linkmydroid.mac")\nProtocol: LMD1 (HKDF-SHA256 + ChaCha20-Poly1305)")
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(LMDTheme.secondaryInk)
